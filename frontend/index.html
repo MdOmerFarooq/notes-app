@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notes App</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f4f4f4; padding: 20px; }
+    h1 { text-align: center; margin-bottom: 20px; }
+    .form { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+    input, textarea { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; }
+    button { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #0056b3; }
+    .notes { display: grid; gap: 15px; }
+    .note { background: white; padding: 20px; border-radius: 8px; }
+    .note h3 { margin-bottom: 8px; }
+    .note p { color: #555; margin-bottom: 10px; }
+    .note small { color: #999; }
+    .actions { margin-top: 10px; display: flex; gap: 10px; }
+    .delete-btn { background: #dc3545; }
+    .delete-btn:hover { background: #a71d2a; }
+  </style>
+</head>
+<body>
+  <h1>Notes</h1>
+
+  <div class="form">
+    <input type="text" id="title" placeholder="Title" />
+    <textarea id="content" rows="4" placeholder="Write your note..."></textarea>
+    <button onclick="saveNote()">Save Note</button>
+  </div>
+
+  <div class="notes" id="notes-container"></div>
+
+  <script>
+    const API = "/api/notes";
+    let editingId = null;
+
+    async function loadNotes() {
+      const res = await fetch(API);
+      const notes = await res.json();
+      const container = document.getElementById("notes-container");
+      container.innerHTML = "";
+      notes.forEach(note => {
+        container.innerHTML += `
+          <div class="note">
+            <h3>${note.title}</h3>
+            <p>${note.content}</p>
+            <small>${new Date(note.created_at).toLocaleString()}</small>
+            <div class="actions">
+              <button onclick="editNote(${note.id}, '${note.title.replace(/'/g, "\\'")}', '${note.content.replace(/'/g, "\\'")}')">Edit</button>
+              <button class="delete-btn" onclick="deleteNote(${note.id})">Delete</button>
+            </div>
+          </div>`;
+      });
+    }
+
+    async function saveNote() {
+      const title = document.getElementById("title").value.trim();
+      const content = document.getElementById("content").value.trim();
+      if (!title || !content) return alert("Fill in both fields");
+
+      if (editingId) {
+        await fetch(`${API}/${editingId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, content })
+        });
+        editingId = null;
+      } else {
+        await fetch(API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, content })
+        });
+      }
+
+      document.getElementById("title").value = "";
+      document.getElementById("content").value = "";
+      loadNotes();
+    }
+
+    function editNote(id, title, content) {
+      editingId = id;
+      document.getElementById("title").value = title;
+      document.getElementById("content").value = content;
+    }
+
+    async function deleteNote(id) {
+      await fetch(`${API}/${id}`, { method: "DELETE" });
+      loadNotes();
+    }
+
+    loadNotes();
+  </script>
+</body>
+</html>
